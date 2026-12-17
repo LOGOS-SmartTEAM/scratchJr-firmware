@@ -5,12 +5,16 @@ const NAME_SLOT_BYTES = 20;
 const REQUIRED_PREFIX = "sjr-";
 
 const VARIANTS = {
+  esp32: { /* "Bots & Blocks": a .bin patched and flashed by esp32.js */
+    baseUrl: "./firmware/scratchjr-esp32-base.bin",
+    filePrefix: "scratchjr-esp32",
+  },
   microbit: {
-    baseHexUrl: "./firmware/scratchjr-microbit-base.hex",
+    baseUrl: "./firmware/scratchjr-microbit-base.hex",
     filePrefix: "scratchjr-microbit",
   },
   mbkit: {
-    baseHexUrl: "./firmware/scratchjr-mbkit-base.hex",
+    baseUrl: "./firmware/scratchjr-mbkit-base.hex",
     filePrefix: "scratchjr-mbkit",
   },
 };
@@ -20,14 +24,22 @@ const MBKIT_MAGIC = "SJRMBK01";
 const MBKIT_BLOCK_SIZE = 32;
 const MBKIT_LAYOUT_VERSION = 2;
 
+/* SCRATCHJR_BT_NAME_SLOT in firmware/esp32/src/platform/board_config.h */
+const ESP32_DEFAULT_NAME = "sjr-esp-01";
+
 const form = document.getElementById("firmware-form");
 const nameInput = document.getElementById("bluetooth-name");
 const statusEl = document.getElementById("status");
 const downloadButton = document.getElementById("download-button");
+const installButton = document.getElementById("install-button");
+const installHint = document.getElementById("install-hint");
+const installProgress = document.getElementById("install-progress");
 const mbkitPanel = document.getElementById("mbkit-panel");
 const variantRadios = Array.from(document.querySelectorAll('input[name="variant"]'));
 
 /* ── i18n (EN / ES) ───────────────────────────────────────── */
+
+/* A key ending in _esp32 replaces the plain one while that board is chosen. */
 
 const STRINGS = {
   en: {
@@ -36,6 +48,7 @@ const STRINGS = {
     title: "Download firmware",
     intro: "Pick your board, set its Bluetooth name and tune the kit. Everything is patched locally in your browser — nothing is uploaded.",
     board: "Board",
+    esp32Desc: "ESP32 with external IIC modules, loads over USB.",
     microbitDesc: "Built-in sensors and LED matrix.",
     mbkitDesc: "External IIC modules, configurable sensors.",
     btName: "Bluetooth name",
@@ -53,20 +66,39 @@ const STRINGS = {
     pSwap: "Swap motors (left/right)", pSwapSub: "If turns come out mirrored.",
     pInv0: "Invert motor 0", pInv1: "Invert motor 1",
     grpRings: "LED rings", grpRingsSub: "brightness &amp; rainbow · I2C 0x24/0x26",
+    grpRingsSub_esp32: "brightness &amp; rainbow · I2C 0x24/0x26/0x27",
     pBright: "Ring brightness", pRainbow: "Rainbow speed",
     blockTitle: "Configuration block written to the device",
-    download: "Download .hex",
+    install: "Load onto the board",
+    installHint: "Connect the board via USB first. This button needs Chrome or Edge on a computer.",
+    installUnsupported: "This browser cannot load the board over USB. Open this page in Chrome or Edge on a computer.",
+    download: "Download .hex", download_esp32: "Download .bin",
     statusReady: "Ready to generate firmware.",
     howTitle: "How to use",
     how1: "Choose your board and enter the Bluetooth name you want to see when scanning.",
     how2: "Tune the mb-kit settings if you are using that board (optional).",
+    how2_esp32: "Tune the kit settings (optional).",
     how3: "Download the <code>.hex</code> file, connect the board via USB and copy the file onto it.",
+    how3_esp32: "Connect the board via USB, press <b>Load onto the board</b> and choose its port in the list the browser opens (usually named CP2102 or CH340).",
     /* dynamic */
     preparing: "Preparing firmware…",
     generated: (f) => `Firmware generated: ${f}`,
     presetApplied: (n) => `Preset “${n}” applied.`,
     defaultsRestored: "Defaults restored.",
     downloadFail: "Could not generate the firmware.",
+    installStages: {
+      connecting: "Connecting to the board…",
+      writing: "Loading the firmware. Do not unplug the board…",
+      verifying: "Checking what was written…",
+    },
+    installed: (n) => `Firmware loaded. The board restarts as “${n}”.`,
+    installErrors: {
+      noPort: () => "No port was chosen. If the board is not in the list, check that the USB cable carries data and that the CP210x or CH340 driver is installed.",
+      portBusy: () => "Could not open the port. Close any other program that is using it (serial monitor, Arduino IDE) and try again.",
+      noConnection: () => "The board did not answer. Try again while holding down its BOOT button.",
+      wrongChip: (chip) => `This board has an ${chip} chip. Bots & Blocks needs a plain ESP32.`,
+      writeFailed: (detail) => `The load did not finish, so the board will not work until you load it again. Check the cable and retry. (${detail})`,
+    },
   },
   es: {
     brandSub: "Descargar y configurar",
@@ -74,6 +106,7 @@ const STRINGS = {
     title: "Descargá el firmware",
     intro: "Elegí la placa, ponele nombre Bluetooth y ajustá el kit. Todo se parchea localmente en tu navegador — no se sube nada.",
     board: "Placa",
+    esp32Desc: "ESP32 con módulos IIC externos, se carga por USB.",
     microbitDesc: "Sensores y matriz LED integrados.",
     mbkitDesc: "Módulos IIC externos, sensores configurables.",
     btName: "Nombre Bluetooth",
@@ -91,20 +124,39 @@ const STRINGS = {
     pSwap: "Intercambiar motores (izq./der.)", pSwapSub: "Si los giros salen espejados.",
     pInv0: "Invertir motor 0", pInv1: "Invertir motor 1",
     grpRings: "Anillos LED", grpRingsSub: "brillo y arcoíris · I2C 0x24/0x26",
+    grpRingsSub_esp32: "brillo y arcoíris · I2C 0x24/0x26/0x27",
     pBright: "Brillo del anillo", pRainbow: "Velocidad del arcoíris",
     blockTitle: "Bloque de configuración que se escribe",
-    download: "Descargar .hex",
+    install: "Cargar en la placa",
+    installHint: "Primero conectá la placa por USB. Este botón necesita Chrome o Edge en una computadora.",
+    installUnsupported: "Este navegador no puede cargar la placa por USB. Abrí esta página en Chrome o Edge, en una computadora.",
+    download: "Descargar .hex", download_esp32: "Descargar .bin",
     statusReady: "Listo para generar el firmware.",
     howTitle: "Cómo usar",
     how1: "Elegí la placa y el nombre Bluetooth que querés ver al escanear.",
     how2: "Ajustá los parámetros del mb-kit si usás esa placa (opcional).",
+    how2_esp32: "Ajustá los parámetros del kit (opcional).",
     how3: "Descargá el <code>.hex</code>, conectá la placa por USB y copiá el archivo en ella.",
+    how3_esp32: "Conectá la placa por USB, tocá <b>Cargar en la placa</b> y elegí su puerto en la lista que abre el navegador (suele llamarse CP2102 o CH340).",
     /* dynamic */
     preparing: "Preparando firmware…",
     generated: (f) => `Firmware generado: ${f}`,
     presetApplied: (n) => `Preset «${n}» aplicado.`,
     defaultsRestored: "Valores por defecto restaurados.",
     downloadFail: "No se pudo generar el firmware.",
+    installStages: {
+      connecting: "Conectando con la placa…",
+      writing: "Cargando el firmware. No desconectes la placa…",
+      verifying: "Comprobando lo que se escribió…",
+    },
+    installed: (n) => `Firmware cargado. La placa se reinicia como «${n}».`,
+    installErrors: {
+      noPort: () => "No se eligió ningún puerto. Si la placa no aparece en la lista, revisá que el cable USB sea de datos y que esté instalado el driver CP210x o CH340.",
+      portBusy: () => "No se pudo abrir el puerto. Cerrá cualquier otro programa que lo esté usando (monitor serie, Arduino IDE) y probá de nuevo.",
+      noConnection: () => "La placa no respondió. Probá de nuevo manteniendo apretado su botón BOOT.",
+      wrongChip: (chip) => `Esta placa tiene un chip ${chip}. Bots & Blocks necesita un ESP32 común.`,
+      writeFailed: (detail) => `La carga no terminó, así que la placa no va a funcionar hasta que la cargues de nuevo. Revisá el cable y reintentá. (${detail})`,
+    },
   },
 };
 
@@ -112,18 +164,22 @@ let lang = (() => {
   try { const s = localStorage.getItem("sjr-lang"); if (s === "en" || s === "es") return s; } catch (e) {}
   return "en"; /* default English; a saved choice (incl. ES) still wins */
 })();
-const t = (key) => STRINGS[lang][key];
+const t = (key) => STRINGS[lang][`${key}_${getVariant()}`] ?? STRINGS[lang][key];
+
+function renderTexts() {
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const val = t(el.dataset.i18n);
+    if (typeof val === "string") el.innerHTML = val;
+  });
+  updateThemeLabel(); /* depends on the theme, not only on the language */
+}
 
 function applyLang(next) {
   lang = next;
   try { localStorage.setItem("sjr-lang", lang); } catch (e) {}
   document.documentElement.setAttribute("lang", lang);
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const val = STRINGS[lang][el.dataset.i18n];
-    if (typeof val === "string") el.innerHTML = val;
-  });
+  renderTexts();
   document.getElementById("lang-text").textContent = lang === "en" ? "ES" : "EN";
-  updateThemeLabel();
   renderAllDerived();
 }
 
@@ -490,6 +546,11 @@ function derivedHTML(id) {
         ? `<span class="note">cuenta cruda 0–65535 · sin referencia de vendor,</span> <span class="em">calibrá con el sensor real</span>`
         : `<span class="note">raw count 0–65535 · no vendor reference,</span> <span class="em">calibrate with the real sensor</span>`;
     case "sound_threshold":
+      if (getVariant() === "esp32") {
+        return es
+          ? `<span class="note">sin efecto en esta placa: no tiene micrófono</span>`
+          : `<span class="note">no effect on this board: it has no microphone</span>`;
+      }
       return es
         ? `<span class="note">dispara con nivel</span> <span class="em">≥ ${v}</span> <span class="note">(pico-a-pico del mic, 12-bit 0–4095)</span>`
         : `<span class="note">triggers at level</span> <span class="em">≥ ${v}</span> <span class="note">(mic peak-to-peak, 12-bit 0–4095)</span>`;
@@ -582,10 +643,10 @@ function renderBlock() {
   }).join(" ");
 }
 
-/* ── Download flow ────────────────────────────────────────── */
+/* ── Download / install flow ──────────────────────────────── */
 
-function downloadTextFile(filename, text) {
-  const blob = new Blob([text], { type: "application/octet-stream" });
+function downloadFile(filename, content) {
+  const blob = new Blob([content], { type: "application/octet-stream" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -605,55 +666,132 @@ function getVariant() {
   return checked ? checked.value : "microbit";
 }
 
+let busy = false;
+function updateButtons() {
+  downloadButton.disabled = busy;
+  /* Only for ESP32: it is the form's first submit button, so disabling it while hidden
+   * would stop Enter from working for the other boards. */
+  installButton.disabled = busy || (getVariant() === "esp32" && !canFlashEsp32());
+}
+
 function updateVariantUI() {
-  mbkitPanel.hidden = getVariant() !== "mbkit";
+  const variant = getVariant();
+  const isEsp32 = variant === "esp32";
+  mbkitPanel.hidden = variant === "microbit";
+  installButton.hidden = !isEsp32;
+  installHint.hidden = !isEsp32;
+  downloadButton.classList.toggle("secondary", isEsp32);
+  updateButtons();
+  renderTexts();
+  renderAllDerived();
   if (!mbkitPanel.hidden) renderBlock();
 }
 
-async function generateFirmware(event) {
+async function fetchBaseFirmware(variant) {
+  const response = await fetch(VARIANTS[variant].baseUrl, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`Could not load the base firmware (${response.status}).`);
+  }
+  return response;
+}
+
+async function buildHex(variant, bluetoothName) {
+  const parsed = parseIntelHex(await (await fetchBaseFirmware(variant)).text());
+  patchBluetoothName(parsed.records, parsed.memory, bluetoothName);
+
+  if (variant === "mbkit") {
+    patchMbkitConfig(parsed.records, parsed.memory, readMbkitConfig());
+  }
+
+  const patchedHex = serializeRecords(parsed.records);
+  verifyPatchedHex(patchedHex, variant, bluetoothName);
+  return patchedHex;
+}
+
+/* What the form changes in the ESP32 image. Throws if a field is not valid. */
+function readEsp32Patches(bluetoothName) {
+  return [
+    {
+      what: "name slot",
+      marker: fixedNameBytes(ESP32_DEFAULT_NAME),
+      bytes: fixedNameBytes(bluetoothName),
+    },
+    {
+      what: "mb-kit config block",
+      marker: asciiBytes(MBKIT_MAGIC),
+      bytes: buildMbkitConfigBlock(readMbkitConfig()),
+    },
+  ];
+}
+
+async function buildEsp32Image(patches) {
+  const response = await fetchBaseFirmware("esp32");
+  return patchEsp32Image(new Uint8Array(await response.arrayBuffer()), patches);
+}
+
+async function downloadFirmware(variant, bluetoothName) {
+  const isEsp32 = variant === "esp32";
+  const content = isEsp32
+    ? await buildEsp32Image(readEsp32Patches(bluetoothName))
+    : await buildHex(variant, bluetoothName);
+  const filename = `${VARIANTS[variant].filePrefix}-${safeFilenamePart(nameInput.value)}.${isEsp32 ? "bin" : "hex"}`;
+  downloadFile(filename, content);
+  setStatus(t("generated")(filename), "success");
+}
+
+async function installFirmware(bluetoothName) {
+  const patches = readEsp32Patches(bluetoothName);
+  const port = await chooseEsp32Port(); /* before any other wait: it needs the click */
+  const image = await buildEsp32Image(patches);
+
+  const bar = installProgress.querySelector("progress");
+  const percent = installProgress.querySelector("span");
+  let shownStage = "";
+  await flashEsp32(port, image, (stage, fraction) => {
+    if (stage !== shownStage) setStatus(t("installStages")[stage]);
+    shownStage = stage;
+    installProgress.hidden = stage === "connecting";
+    bar.value = fraction;
+    percent.textContent = `${Math.round(fraction * 100)} %`;
+  });
+  setStatus(t("installed")(bluetoothName.slice(REQUIRED_PREFIX.length)), "success");
+}
+
+async function handleSubmit(event) {
   event.preventDefault();
-  downloadButton.disabled = true;
+  busy = true;
+  updateButtons();
   setStatus(t("preparing"));
 
   try {
     const variant = getVariant();
-    const spec = VARIANTS[variant];
-    if (!spec) {
-      throw new Error("Unknown board variant.");
-    }
-
-    const response = await fetch(spec.baseHexUrl, { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error(`Could not load the base firmware (${response.status}).`);
-    }
-    const baseHex = await response.text();
-    const parsed = parseIntelHex(baseHex);
-
     /* The BLE name keeps the hidden "sjr-" prefix so the app can filter devices. */
     const bluetoothName = REQUIRED_PREFIX + nameInput.value.trim();
-    patchBluetoothName(parsed.records, parsed.memory, bluetoothName);
-
-    if (variant === "mbkit") {
-      patchMbkitConfig(parsed.records, parsed.memory, readMbkitConfig());
+    if (variant === "esp32" && event.submitter !== downloadButton) {
+      await installFirmware(bluetoothName);
+    } else {
+      await downloadFirmware(variant, bluetoothName);
     }
-
-    const patchedHex = serializeRecords(parsed.records);
-    verifyPatchedHex(patchedHex, variant, bluetoothName);
-
-    const filename = `${spec.filePrefix}-${safeFilenamePart(nameInput.value)}.hex`;
-    downloadTextFile(filename, patchedHex);
-    setStatus(t("generated")(filename), "success");
   } catch (error) {
-    setStatus(error.message || t("downloadFail"), "error");
+    const message = error instanceof Esp32Error
+      ? t("installErrors")[error.code](error.detail)
+      : error.message || t("downloadFail");
+    setStatus(message, "error");
   } finally {
-    downloadButton.disabled = false;
+    busy = false;
+    updateButtons();
+    installProgress.hidden = true;
   }
 }
 
 variantRadios.forEach((radio) => radio.addEventListener("change", updateVariantUI));
-form.addEventListener("submit", generateFirmware);
+form.addEventListener("submit", handleSubmit);
 
 /* init */
+if (!canFlashEsp32()) {
+  installHint.dataset.i18n = "installUnsupported";
+  installHint.classList.add("error");
+}
 applyLang(lang);
 updateThemeLabel();
 updateVariantUI();

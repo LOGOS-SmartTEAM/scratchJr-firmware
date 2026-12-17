@@ -50,7 +50,12 @@
             <span class="field-label" data-i18n="board">Board</span>
             <div class="board" role="radiogroup" aria-label="Board">
               <label class="seg">
-                <input type="radio" name="variant" value="microbit" checked />
+                <input type="radio" name="variant" value="esp32" checked />
+                <strong>Bots &amp; Blocks</strong>
+                <small data-i18n="esp32Desc">ESP32 with external IIC modules, loads over USB.</small>
+              </label>
+              <label class="seg">
+                <input type="radio" name="variant" value="microbit" />
                 <strong>Classic micro:bit</strong>
                 <small data-i18n="microbitDesc">Built-in sensors and LED matrix.</small>
               </label>
@@ -211,11 +216,17 @@
           </div>
 
           <div class="actions">
+            <button class="download" id="install-button" type="submit" hidden>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M10 2v4m4-4v4m-4 12v4m4-4v4M2 10h4m-4 4h4m12-4h4m-4 4h4" /></svg>
+              <span data-i18n="install">Load onto the board</span>
+            </button>
             <button class="download" id="download-button" type="submit">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" /></svg>
               <span data-i18n="download">Download .hex</span>
             </button>
             <span id="status" class="status" role="status" aria-live="polite" data-i18n="statusReady">Ready to generate firmware.</span>
+            <div class="progress" id="install-progress" hidden><progress max="1" value="0" aria-labelledby="status"></progress><span>0 %</span></div>
+            <p class="hint" id="install-hint" data-i18n="installHint" hidden>Connect the board via USB first. This button needs Chrome or Edge on a computer.</p>
           </div>
         </form>
       </section>
@@ -230,6 +241,7 @@
       </section>
     </main>
 
+    <script src="./esp32.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>
