@@ -48,7 +48,7 @@ const STRINGS = {
     title: "Download firmware",
     intro: "Pick your board, set its Bluetooth name and tune the kit. Everything is patched locally in your browser — nothing is uploaded.",
     board: "Board",
-    esp32Desc: "ESP32 with external IIC modules, loads over USB.",
+    esp32Desc: "ESP32 hub V0.0.3 with external IIC modules, loads over USB.",
     microbitDesc: "Built-in sensors and LED matrix.",
     mbkitDesc: "External IIC modules, configurable sensors.",
     btName: "Bluetooth name",
@@ -79,7 +79,7 @@ const STRINGS = {
     how2: "Tune the mb-kit settings if you are using that board (optional).",
     how2_esp32: "Tune the kit settings (optional).",
     how3: "Download the <code>.hex</code> file, connect the board via USB and copy the file onto it.",
-    how3_esp32: "Connect the board via USB, press <b>Load onto the board</b> and choose its port in the list the browser opens (usually named CP2102 or CH340).",
+    how3_esp32: "Connect the board via USB, press <b>Load onto the board</b> and choose its port in the list the browser opens (usually named CH340).",
     /* dynamic */
     preparing: "Preparing firmware…",
     generated: (f) => `Firmware generated: ${f}`,
@@ -93,9 +93,9 @@ const STRINGS = {
     },
     installed: (n) => `Firmware loaded. The board restarts as “${n}”.`,
     installErrors: {
-      noPort: () => "No port was chosen. If the board is not in the list, check that the USB cable carries data and that the CP210x or CH340 driver is installed.",
+      noPort: () => "No port was chosen. If the board is not in the list, check that the board is on, that the USB cable carries data and that the CH340 driver is installed.",
       portBusy: () => "Could not open the port. Close any other program that is using it (serial monitor, Arduino IDE) and try again.",
-      noConnection: () => "The board did not answer. Try again while holding down its BOOT button.",
+      noConnection: () => "The board did not answer. Check that it is on and try again. If it has a BOOT button, hold it down while retrying.",
       wrongChip: (chip) => `This board has an ${chip} chip. Bots & Blocks needs a plain ESP32.`,
       writeFailed: (detail) => `The load did not finish, so the board will not work until you load it again. Check the cable and retry. (${detail})`,
     },
@@ -106,7 +106,7 @@ const STRINGS = {
     title: "Descargá el firmware",
     intro: "Elegí la placa, ponele nombre Bluetooth y ajustá el kit. Todo se parchea localmente en tu navegador — no se sube nada.",
     board: "Placa",
-    esp32Desc: "ESP32 con módulos IIC externos, se carga por USB.",
+    esp32Desc: "Hub ESP32 V0.0.3 con módulos IIC externos, se carga por USB.",
     microbitDesc: "Sensores y matriz LED integrados.",
     mbkitDesc: "Módulos IIC externos, sensores configurables.",
     btName: "Nombre Bluetooth",
@@ -137,7 +137,7 @@ const STRINGS = {
     how2: "Ajustá los parámetros del mb-kit si usás esa placa (opcional).",
     how2_esp32: "Ajustá los parámetros del kit (opcional).",
     how3: "Descargá el <code>.hex</code>, conectá la placa por USB y copiá el archivo en ella.",
-    how3_esp32: "Conectá la placa por USB, tocá <b>Cargar en la placa</b> y elegí su puerto en la lista que abre el navegador (suele llamarse CP2102 o CH340).",
+    how3_esp32: "Conectá la placa por USB, tocá <b>Cargar en la placa</b> y elegí su puerto en la lista que abre el navegador (suele llamarse CH340).",
     /* dynamic */
     preparing: "Preparando firmware…",
     generated: (f) => `Firmware generado: ${f}`,
@@ -151,9 +151,9 @@ const STRINGS = {
     },
     installed: (n) => `Firmware cargado. La placa se reinicia como «${n}».`,
     installErrors: {
-      noPort: () => "No se eligió ningún puerto. Si la placa no aparece en la lista, revisá que el cable USB sea de datos y que esté instalado el driver CP210x o CH340.",
+      noPort: () => "No se eligió ningún puerto. Si la placa no aparece en la lista, revisá que esté encendida, que el cable USB sea de datos y que esté instalado el driver CH340.",
       portBusy: () => "No se pudo abrir el puerto. Cerrá cualquier otro programa que lo esté usando (monitor serie, Arduino IDE) y probá de nuevo.",
-      noConnection: () => "La placa no respondió. Probá de nuevo manteniendo apretado su botón BOOT.",
+      noConnection: () => "La placa no respondió. Revisá que esté encendida y probá de nuevo. Si tiene un botón BOOT, mantenelo apretado mientras reintentás.",
       wrongChip: (chip) => `Esta placa tiene un chip ${chip}. Bots & Blocks necesita un ESP32 común.`,
       writeFailed: (detail) => `La carga no terminó, así que la placa no va a funcionar hasta que la cargues de nuevo. Revisá el cable y reintentá. (${detail})`,
     },
@@ -546,11 +546,6 @@ function derivedHTML(id) {
         ? `<span class="note">cuenta cruda 0–65535 · sin referencia de vendor,</span> <span class="em">calibrá con el sensor real</span>`
         : `<span class="note">raw count 0–65535 · no vendor reference,</span> <span class="em">calibrate with the real sensor</span>`;
     case "sound_threshold":
-      if (getVariant() === "esp32") {
-        return es
-          ? `<span class="note">sin efecto en esta placa: no tiene micrófono</span>`
-          : `<span class="note">no effect on this board: it has no microphone</span>`;
-      }
       return es
         ? `<span class="note">dispara con nivel</span> <span class="em">≥ ${v}</span> <span class="note">(pico-a-pico del mic, 12-bit 0–4095)</span>`
         : `<span class="note">triggers at level</span> <span class="em">≥ ${v}</span> <span class="note">(mic peak-to-peak, 12-bit 0–4095)</span>`;
